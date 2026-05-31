@@ -1,0 +1,25 @@
+appId: dev.parallelgit.desktop
+productName: ParallelGit
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - out/**/*
+  - resources/**/*
+extraResources:
+  - from: "../dist/parallelgit-core-${os}-${arch}"
+    to: "bin/parallelgit-core"
+mac:
+  category: public.app-category.developer-tools
+  hardenedRuntime: true
+  gatekeeperAssess: false
+win:
+  target: nsis
+linux:
+  target:
+    - AppImage
+    - deb
+publish:
+  provider: github
+  owner: sathninduk
+  repo: ParallelGit

@@ -14,41 +14,120 @@ Pick a file. Pick your branches. See every variant stacked in a single view, wit
 
 ---
 
-## Phases
+## Architecture
 
-### Phase 1 — CLI (current)
+ParallelGit is a monorepo with two layers:
 
-A terminal tool written in Go.
-
-```bash
-parallelgit diff src/UserService.java --branches master,uat,dev
+```
+parallelgit/
+├── cmd/parallelgit-core/       # Go server binary (JSON-RPC over stdio)
+├── internal/
+│   ├── server/                 # JSON-RPC request dispatch & handlers
+│   ├── drift/                  # Drift detection & rot scoring
+│   ├── conflict/               # Predictive conflict analysis
+│   └── patch/                  # Patch generation & atomic apply
+├── desktop/                    # Electron + React desktop app
+│   ├── src/main/               # Main process (spawns Go binary, IPC)
+│   ├── src/preload/            # contextBridge (typed window.api)
+│   ├── src/renderer/           # React UI (views, components, store)
+│   └── src/shared/             # Shared TypeScript types
+└── go.mod
 ```
 
-Compact N-way diff in your terminal. Fast, scriptable, works over SSH.
-
-### Phase 2 — Desktop app (planned)
-
-An Electron workbench built on top of the CLI's diff engine.
-
-- **Lineage View** — N-pane code view with synced scrolling, collapsible shared regions, and per-line hover comparisons
-- **Drift Dashboard** — repo-level view of every file's divergence, sorted by rot risk
-- **History Scrubber** — timeline slider to replay how divergence evolved
-- **Conflict Atlas** — pre-merge analysis: which files conflict, how complex, ranked
-- **Multi-Branch Edit** *(v1.2)* — fix a bug once, apply atomically to N branches with per-branch conflict preview and stash-rollback safety
-- **Reconciliation Workflow** *(v1.2)* — drag-to-merge across N branches into a unified version
-
-See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the full architecture and phased roadmap.
+**Three-process model:**
+1. **Electron Main** — window lifecycle, IPC router, spawns/manages the Go binary
+2. **Renderer (React)** — all UI, sandboxed, no Node access
+3. **parallelgit-core (Go)** — all Git I/O, N-way diff, drift detection, conflict prediction, patch generation via JSON-RPC over stdio
 
 ---
 
-## Status
+## Features
 
-- [x] Repo scaffolded
-- [ ] CLI v0.1 — diff engine, terminal renderer
-- [ ] CLI v0.2 — `parallelgit serve --stdio` (JSON-RPC server mode for desktop)
-- [ ] Desktop v1.0 — read-only Lineage View, Drift Dashboard, History Scrubber
-- [ ] Desktop v1.1 — Conflict Atlas
-- [ ] Desktop v1.2 — Multi-Branch Edit, Reconciliation Workflow
+### Lineage View
+N-pane code view of a single file across selected branches. Three layout modes: vertical stack, horizontal lanes, and focus pair (2-way). Shared regions collapsed, divergent regions side-by-side with synced scrolling.
+
+### Drift Dashboard
+Repo-level overview of every file's divergence state across long-lived branches. Files sorted by rot score — a composite of diverging lines, age of divergence, and file size.
+
+### Conflict Atlas
+Pre-merge analysis showing every file and line where conflicts will occur, ranked by complexity. Select source and target branches, preview the merge before you run it.
+
+### Multi-Branch Edit *(v1.2)*
+Fix a bug once, generate per-branch patches with conflict preview, apply atomically with stash-rollback safety. Every operation logged with a transaction ID for rollback.
+
+### Reconciliation Workflow *(v1.2)*
+Drag-to-merge UI for resolving divergence by pulling lines from any variant into a unified version across N branches.
+
+---
+
+## Getting started
+
+### Prerequisites
+
+- [Go 1.22+](https://go.dev/dl/)
+- [Node.js 20+](https://nodejs.org/)
+- [npm](https://www.npmjs.com/)
+
+### Build the Go backend
+
+```bash
+go build -o dist/parallelgit-core ./cmd/parallelgit-core
+```
+
+### Run the desktop app
+
+```bash
+cd desktop
+npm install
+npm run dev
+```
+
+The Electron app spawns the Go binary automatically. In development, it looks for the binary at `dist/parallelgit-core` relative to the project root.
+
+### Package for distribution
+
+```bash
+cd desktop
+npm run build:mac    # macOS
+npm run build:win    # Windows
+npm run build:linux  # Linux
+```
+
+---
+
+## RPC methods
+
+The Go backend exposes these JSON-RPC 2.0 methods over stdio:
+
+| Method | Description |
+|---|---|
+| `repo.open` | Open a repo path, return repo info + branch list |
+| `branches.list` | List all branches in a repository |
+| `diff.compute` | N-way diff for a file across selected branches |
+| `drift.scan` | Scan repo for per-file divergence across branches |
+| `conflict.predict` | Simulate merge, return per-file conflict map |
+| `patch.preview` | Preview applying an edit to N branches |
+| `patch.apply` | Atomically apply patches with stash-rollback |
+| `history.scrub` | Return diff state at a historical commit |
+
+---
+
+## Roadmap
+
+- [x] Project scaffolding & architecture
+- [x] Go JSON-RPC server (`parallelgit-core`)
+- [x] Electron app shell with IPC plumbing
+- [x] Lineage View (UI scaffold)
+- [x] Drift Dashboard (UI scaffold)
+- [x] Conflict Atlas (UI scaffold)
+- [ ] Go diff engine integration (go-git)
+- [ ] Monaco editor integration in Lineage View
+- [ ] History Scrubber
+- [ ] Cross-platform installers & code signing
+- [ ] Conflict prediction backend (in-memory 3-way merge)
+- [ ] Multi-Branch Edit & Reconciliation Workflow
+
+See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the full architecture and phased roadmap.
 
 ---
 
